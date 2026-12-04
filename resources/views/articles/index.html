@@ -1,0 +1,17 @@
+{% extends "layouts.app" %}
+
+{% block title %}記事一覧{% endblock %}
+
+{% block content %}
+    <h1>記事一覧</h1>
+
+    <ul>
+        {% for article in articles %}
+            <li>
+                <a href="{{ route("articles::show", article) }}">{{ article.title }}</a>
+            </li>
+        {% else %}
+            <li>記事なし</li>
+        {% endfor %}
+    </ul>
+{% endblock %}

@@ -1,4 +1,5 @@
 mod inspire;
+mod user_tinker;
 
 use laravel::schedule::{self, Schedule};
 

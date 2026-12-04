@@ -1,0 +1,6 @@
+{% macro card(title) %}
+    <section class="card">
+        <h2>{{ title }}</h2>
+        <div>{{ caller() }}</div>
+    </section>
+{% endmacro %}

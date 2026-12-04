@@ -1,0 +1,13 @@
+{% extends "layouts.app" %}
+{% import "components" as ui %}
+
+{% block title %}{{ article.title }}{% endblock %}
+
+{% block content %}
+    {% call ui.card(article.title) %}
+        <p>{{ article.body|safe }}</p>
+        <p>エスケープ表示: {{ article.body }}</p>
+    {% endcall %}
+
+    <p><a href="{{ route("articles::index") }}">一覧へ戻る</a></p>
+{% endblock %}

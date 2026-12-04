@@ -1,10 +1,13 @@
 use laravel::http::middleware::PreventRequestForgery;
 use laravel::prelude::*;
+use laravel::routing::resource;
 
-use crate::http::handlers::welcome;
+use crate::http::handlers::{articles, welcome};
 
 pub fn routes(route: &mut Router) {
     route.get("/", welcome::show);
+
+    resource!(articles);
 
     route
         .fallback(async || laravel::abort(404))
