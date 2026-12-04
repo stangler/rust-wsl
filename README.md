@@ -11,7 +11,209 @@ Laravel Rust（ベータ版）を WSL 上で動かして学ぶためのリポジ
 
 セクションごとに「やったこと」「Laravel PHP 版との違い」「つまずいた点」を残します。新しいセクションが終わるたびに、上に追記していきます。
 
-### 4. ビュー・テンプレート（Blade 課題）— 2026-12-04 ✅ 完了
+### 1. 環境構築と全体像 — 2026-12-03 ✅ 完了
+
+**やったこと**
+
+- WSL2 上で、mise を使って Rust と Node.js を導入
+- Laravel CLI（0.4.0）を導入し、`laravel new rust-wsl --rust` でプロジェクトを作成
+- DB を PostgreSQL から SQLite に切り替えて `laravel migrate` を実行
+- `laravel dev` で開発サーバーを起動し、ウェルカムページの表示を確認
+- laravel-wsl の課題「tinker で User モデルを1件作って取得する」を Rust 版で実施
+- Laravel Rust には tinker のような対話環境がないため、同じ流れをコンソールコマンド `user:tinker` として書いて実行した
+- 作成 → 取得 → 全件取得 → 削除 → 件数0の確認まで成功
+- コマンド追加は `src/console/user_tinker.rs` を作るだけで自動登録される（`mod` 宣言は `src/console/mod.rs` に追加）
+
+**Laravel PHP 版との違いメモ**
+
+- `php artisan` に相当する操作は `laravel` コマンド（`laravel migrate` / `laravel dev`）
+- `laravel dev` でアプリ・キューワーカー・フロントエンドの開発サーバーがまとめて起動する
+- Rust なのでコンパイルが必要（初回は `laravel new` 中に約70秒、DB feature 追加後は再コンパイルが走る）
+- 使用する DB の種類は `Cargo.toml` の features で決まる
+- 新規アプリは Inertia + React + TypeScript + Tailwind 構成で作成される
+- tinker に相当する対話環境はない。同じ操作はコンソールコマンドを自作して `laravel user:tinker` で実行する
+
+| 操作 | Laravel PHP（tinker） | Laravel Rust |
+| --- | --- | --- |
+| 作成 | `User::create([...])` | `create!(User { name, email, password }).await?` |
+| 1件取得 | `User::find($id)` | `User::find(id).await?`（`Option<User>`） |
+| 全件取得 | `User::all()` | `User::all().await?` |
+| 削除 | `$user->delete()` | `user.delete().await?` |
+| 件数 | `User::count()` | `User::query().count().await?` |
+| 実行方法 | `php artisan tinker` | `laravel user:tinker`（コマンドを自作して実行） |
+
+**つまずいた点・注意点**
+
+- `laravel migrate` が `127.0.0.1:5432` に接続できずに失敗した。既定の DB が PostgreSQL でサーバー未起動だったため、学習用に SQLite へ切り替えた
+- mise で Rust を入れる際、`/usr/bin` に既存の Rust があるという警告が出た。`which -a rustc` で `~/.cargo/bin` 側が先に解決されていれば問題なし
+- パスワードに平文を渡すと、`create!` が自動でハッシュ化して保存する（`password: "password"`）
+- 詳しい API は、プロジェクト同梱の `.agents/skills/` と、フレームワーク同梱ドキュメント（`.agents/skills/writing-laravel-rust-apps/scripts/docs-path.sh` でパスが分かる）に載っている
+
+#### 手を動かす課題：tinker で User モデルを1件作って取得する
+
+**実行したコード（src/console/user_tinker.rs）**
+
+```rust
+use laravel::console::{Console, command};
+use laravel::model::create;
+
+use crate::models::User;
+
+/// Create, fetch and delete a User (tinker-style exercise).
+#[command("user:tinker")]
+pub async fn user_tinker(console: &mut Console) -> laravel::Result<()> {
+    // Clean up leftovers from a previous run.
+    User::query()
+        .filter(User::email.eq("test@example.com"))
+        .delete()
+        .await?;
+
+    // 1. Create one User.
+    let user = create!(User {
+        name: "Test User",
+        email: "test@example.com",
+        password: "password",
+    })
+    .await?;
+    console.info(format!(
+        "[create] id={} name={} email={}",
+        user.id, user.name, user.email
+    ));
+
+    // 2. Fetch it back.
+    if let Some(found) = User::find(user.id).await? {
+        console.info(format!("[find] id={} email={}", found.id, found.email));
+    }
+    let all = User::all().await?;
+    console.info(format!("[all] count={}", all.len()));
+
+    // 3. Delete it.
+    user.delete().await?;
+    console.info("[delete] done");
+
+    // 4. Confirm it is gone.
+    let count = User::query().count().await?;
+    console.info(format!("[count] {}", count));
+
+    Ok(())
+}
+```
+
+実行結果：
+
+```
+[create] id=1 name=Test User email=test@example.com
+[find] id=1 email=test@example.com
+[all] count=1
+[delete] done
+[count] 0
+```
+
+---
+
+### 2. ルーティングとコントローラ（resource 課題）— 2026-12-04 ✅ 完了
+
+**やったこと**
+
+- laravel-wsl の課題「`Route::resource` で記事の CRUD 7 ルートを定義して `route:list` で確認する」を Rust 版で実施
+- ハンドラのモジュール `articles` を作り、`resource!(articles)` の 1 行で 7 ルートを登録
+- 各ハンドラは固定文字列を返すだけの最小実装（`articles.index` など）
+- `laravel route:list` で 7 ルートが登録されていることを確認
+
+**Laravel PHP との対応**
+
+| 項目 | Laravel PHP | Laravel Rust |
+| --- | --- | --- |
+| 登録 | `Route::resource('articles', ArticleController::class)` | `resource!(articles)` |
+| 置き場所 | `app/Http/Controllers/ArticleController.php` | `src/http/handlers/articles.rs`（関数の集まり） |
+| コントローラ | クラスのメソッド | モジュール内の公開関数（`index` / `create` / `store` / `show` / `edit` / `update` / `destroy`） |
+| 確認 | `php artisan route:list` | `laravel route:list` |
+
+- コントローラというクラスはなく、アクション名の関数を置いたモジュールを `resource!` に渡す
+- 関数を書いたアクションだけルートが作られる（`create` や `edit` を省略した API 向けの構成も可能）
+- URI のパラメータ名は、モジュール名から自動で単数形になる（`articles` → `{article}`）
+- `route:list` にルート名の列は表示されない
+
+**route:list の結果**
+
+```
+Method         URI                       Handler
+GET|HEAD       /                         welcome::show
+GET|HEAD       /articles                 articles::index
+GET|HEAD       /articles/create          articles::create
+POST           /articles                 articles::store
+GET|HEAD       /articles/{article}       articles::show
+GET|HEAD       /articles/{article}/edit  articles::edit
+PUT|PATCH      /articles/{article}       articles::update
+DELETE         /articles/{article}       articles::destroy
+```
+
+（フレームワークが持つ `/api/version` などのルートは省略）
+
+**実行したコード**
+
+`src/http/handlers/articles.rs`：
+
+```rust
+pub async fn index() -> &'static str {
+    "articles.index"
+}
+
+pub async fn create() -> &'static str {
+    "articles.create"
+}
+
+pub async fn store() -> &'static str {
+    "articles.store"
+}
+
+pub async fn show() -> &'static str {
+    "articles.show"
+}
+
+pub async fn edit() -> &'static str {
+    "articles.edit"
+}
+
+pub async fn update() -> &'static str {
+    "articles.update"
+}
+
+pub async fn destroy() -> &'static str {
+    "articles.destroy"
+}
+```
+
+`src/http/handlers/mod.rs`：
+
+```rust
+pub mod articles;
+pub mod welcome;
+```
+
+`src/routes/web.rs`：
+
+```rust
+use laravel::http::middleware::PreventRequestForgery;
+use laravel::prelude::*;
+use laravel::routing::resource;
+
+use crate::http::handlers::{articles, welcome};
+
+pub fn routes(route: &mut Router) {
+    route.get("/", welcome::show);
+
+    resource!(articles);
+
+    route
+        .fallback(async || laravel::abort(404))
+        .without_middleware::<PreventRequestForgery>();
+}
+```
+
+---
+
+### 3. ビュー・テンプレート（Blade 課題）— 2026-12-04 ✅ 完了
 
 **やったこと**
 
@@ -190,217 +392,6 @@ pub async fn destroy() -> &'static str {
     "articles.destroy"
 }
 ```
-
----
-
-### 3. ルーティングとコントローラ（resource 課題）— 2026-12-04 ✅ 完了
-
-**やったこと**
-
-- laravel-wsl の課題「`Route::resource` で記事の CRUD 7 ルートを定義して `route:list` で確認する」を Rust 版で実施
-- ハンドラのモジュール `articles` を作り、`resource!(articles)` の 1 行で 7 ルートを登録
-- 各ハンドラは固定文字列を返すだけの最小実装（`articles.index` など）
-- `laravel route:list` で 7 ルートが登録されていることを確認
-
-**Laravel PHP との対応**
-
-| 項目 | Laravel PHP | Laravel Rust |
-| --- | --- | --- |
-| 登録 | `Route::resource('articles', ArticleController::class)` | `resource!(articles)` |
-| 置き場所 | `app/Http/Controllers/ArticleController.php` | `src/http/handlers/articles.rs`（関数の集まり） |
-| コントローラ | クラスのメソッド | モジュール内の公開関数（`index` / `create` / `store` / `show` / `edit` / `update` / `destroy`） |
-| 確認 | `php artisan route:list` | `laravel route:list` |
-
-- コントローラというクラスはなく、アクション名の関数を置いたモジュールを `resource!` に渡す
-- 関数を書いたアクションだけルートが作られる（`create` や `edit` を省略した API 向けの構成も可能）
-- URI のパラメータ名は、モジュール名から自動で単数形になる（`articles` → `{article}`）
-- `route:list` にルート名の列は表示されない
-
-**route:list の結果**
-
-```
-Method         URI                       Handler
-GET|HEAD       /                         welcome::show
-GET|HEAD       /articles                 articles::index
-GET|HEAD       /articles/create          articles::create
-POST           /articles                 articles::store
-GET|HEAD       /articles/{article}       articles::show
-GET|HEAD       /articles/{article}/edit  articles::edit
-PUT|PATCH      /articles/{article}       articles::update
-DELETE         /articles/{article}       articles::destroy
-```
-
-（フレームワークが持つ `/api/version` などのルートは省略）
-
-**実行したコード**
-
-`src/http/handlers/articles.rs`：
-
-```rust
-pub async fn index() -> &'static str {
-    "articles.index"
-}
-
-pub async fn create() -> &'static str {
-    "articles.create"
-}
-
-pub async fn store() -> &'static str {
-    "articles.store"
-}
-
-pub async fn show() -> &'static str {
-    "articles.show"
-}
-
-pub async fn edit() -> &'static str {
-    "articles.edit"
-}
-
-pub async fn update() -> &'static str {
-    "articles.update"
-}
-
-pub async fn destroy() -> &'static str {
-    "articles.destroy"
-}
-```
-
-`src/http/handlers/mod.rs`：
-
-```rust
-pub mod articles;
-pub mod welcome;
-```
-
-`src/routes/web.rs`：
-
-```rust
-use laravel::http::middleware::PreventRequestForgery;
-use laravel::prelude::*;
-use laravel::routing::resource;
-
-use crate::http::handlers::{articles, welcome};
-
-pub fn routes(route: &mut Router) {
-    route.get("/", welcome::show);
-
-    resource!(articles);
-
-    route
-        .fallback(async || laravel::abort(404))
-        .without_middleware::<PreventRequestForgery>();
-}
-```
-
----
-
-### 2. モデル操作（tinker 課題）— 2026-12-03 ✅ 完了
-
-**やったこと**
-
-- laravel-wsl の課題「tinker で User モデルを1件作って取得する」を Rust 版で実施
-- Laravel Rust には tinker のような対話環境がないため、同じ流れをコンソールコマンド `user:tinker` として書いて実行した
-- 作成 → 取得 → 全件取得 → 削除 → 件数0の確認まで成功
-- コマンド追加は `src/console/user_tinker.rs` を作るだけで自動登録される（`mod` 宣言は `src/console/mod.rs` に追加）
-
-**Laravel PHP 版との対応**
-
-| 操作 | Laravel PHP（tinker） | Laravel Rust |
-| --- | --- | --- |
-| 作成 | `User::create([...])` | `create!(User { name, email, password }).await?` |
-| 1件取得 | `User::find($id)` | `User::find(id).await?`（`Option<User>`） |
-| 全件取得 | `User::all()` | `User::all().await?` |
-| 削除 | `$user->delete()` | `user.delete().await?` |
-| 件数 | `User::count()` | `User::query().count().await?` |
-| 実行方法 | `php artisan tinker` | `laravel user:tinker`（コマンドを自作して実行） |
-
-**つまずいた点・注意点**
-
-- パスワードに平文を渡すと、`create!` が自動でハッシュ化して保存する（`password: "password"`）
-- 詳しい API は、プロジェクト同梱の `.agents/skills/` と、フレームワーク同梱ドキュメント（`.agents/skills/writing-laravel-rust-apps/scripts/docs-path.sh` でパスが分かる）に載っている
-
-**実行したコード（src/console/user_tinker.rs）**
-
-```rust
-use laravel::console::{Console, command};
-use laravel::model::create;
-
-use crate::models::User;
-
-/// Create, fetch and delete a User (tinker-style exercise).
-#[command("user:tinker")]
-pub async fn user_tinker(console: &mut Console) -> laravel::Result<()> {
-    // Clean up leftovers from a previous run.
-    User::query()
-        .filter(User::email.eq("test@example.com"))
-        .delete()
-        .await?;
-
-    // 1. Create one User.
-    let user = create!(User {
-        name: "Test User",
-        email: "test@example.com",
-        password: "password",
-    })
-    .await?;
-    console.info(format!(
-        "[create] id={} name={} email={}",
-        user.id, user.name, user.email
-    ));
-
-    // 2. Fetch it back.
-    if let Some(found) = User::find(user.id).await? {
-        console.info(format!("[find] id={} email={}", found.id, found.email));
-    }
-    let all = User::all().await?;
-    console.info(format!("[all] count={}", all.len()));
-
-    // 3. Delete it.
-    user.delete().await?;
-    console.info("[delete] done");
-
-    // 4. Confirm it is gone.
-    let count = User::query().count().await?;
-    console.info(format!("[count] {}", count));
-
-    Ok(())
-}
-```
-
-実行結果：
-
-```
-[create] id=1 name=Test User email=test@example.com
-[find] id=1 email=test@example.com
-[all] count=1
-[delete] done
-[count] 0
-```
-
----
-
-### 1. 環境構築と全体像 — 2026-12-03 ✅ 完了
-
-**やったこと**
-
-- WSL2 上で、mise を使って Rust と Node.js を導入
-- Laravel CLI（0.4.0）を導入し、`laravel new rust-wsl --rust` でプロジェクトを作成
-- DB を PostgreSQL から SQLite に切り替えて `laravel migrate` を実行
-- `laravel dev` で開発サーバーを起動し、ウェルカムページの表示を確認
-
-**Laravel PHP 版との違いメモ**
-
-- `php artisan` に相当する操作は `laravel` コマンド（`laravel migrate` / `laravel dev`）
-- `laravel dev` でアプリ・キューワーカー・フロントエンドの開発サーバーがまとめて起動する
-- Rust なのでコンパイルが必要（初回は `laravel new` 中に約70秒、DB feature 追加後は再コンパイルが走る）
-- 使用する DB の種類は `Cargo.toml` の features で決まる
-- 新規アプリは Inertia + React + TypeScript + Tailwind 構成で作成される
-
-**つまずいた点・注意点**
-
-- `laravel migrate` が `127.0.0.1:5432` に接続できずに失敗した。既定の DB が PostgreSQL でサーバー未起動だったため、学習用に SQLite へ切り替えた
-- mise で Rust を入れる際、`/usr/bin` に既存の Rust があるという警告が出た。`which -a rustc` で `~/.cargo/bin` 側が先に解決されていれば問題なし
 
 ---
 
