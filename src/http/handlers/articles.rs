@@ -2,6 +2,22 @@ use laravel::prelude::*;
 use laravel::view::View;
 use serde::Serialize;
 
+#[laravel::input]
+#[validate(anyone)]
+pub struct StoreArticle {
+    #[validate(
+        required.message("タイトルは必須です"),
+        max_length(100).message("タイトルは100文字以内で入力してください"),
+        label = "タイトル",
+    )]
+    pub title: String,
+    #[validate(
+        required.message("本文は必須です"),
+        label = "本文",
+    )]
+    pub body: String,
+}
+
 #[derive(Clone, Serialize)]
 struct Article {
     id: i64,
@@ -33,12 +49,12 @@ pub async fn index() -> View {
     view("articles.index", data! { articles => articles() })
 }
 
-pub async fn create() -> &'static str {
-    "articles.create"
+pub async fn create() -> View {
+    view("articles.create", data!())
 }
 
-pub async fn store() -> &'static str {
-    "articles.store"
+pub async fn store(Valid(_form): Valid<StoreArticle>) -> &'static str {
+    "記事を保存しました"
 }
 
 pub async fn show(Params(id): Params<i64>) -> laravel::Result<View> {

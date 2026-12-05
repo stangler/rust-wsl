@@ -1,0 +1,55 @@
+{% extends "layouts.app" %}
+
+{% block title %}記事作成{% endblock %}
+
+{% block content %}
+    <h1>記事作成</h1>
+
+    {% if errors %}
+        <div class="alert-error">
+            <p>入力内容に {{ errors|length }} 件のエラーがあります。</p>
+            <ul>
+                {% for field, messages in errors|items %}
+                    {% for message in messages %}
+                        <li>{{ message }}</li>
+                    {% endfor %}
+                {% endfor %}
+            </ul>
+        </div>
+    {% endif %}
+
+    <form method="POST" action="{{ route("articles::store") }}">
+        {{ csrf_field() }}
+
+        <div class="field">
+            <label for="title">タイトル</label>
+            <input
+                type="text"
+                id="title"
+                name="title"
+                value="{{ old("title", "") }}"
+                class="{{ "is-invalid" if error("title") }}"
+            >
+            {% if error("title") %}
+                <p class="error-message">{{ error("title") }}</p>
+            {% endif %}
+        </div>
+
+        <div class="field">
+            <label for="body">本文</label>
+            <textarea
+                id="body"
+                name="body"
+                rows="6"
+                class="{{ "is-invalid" if error("body") }}"
+            >{{ old("body", "") }}</textarea>
+            {% if error("body") %}
+                <p class="error-message">{{ error("body") }}</p>
+            {% endif %}
+        </div>
+
+        <button type="submit">保存する</button>
+    </form>
+
+    <p><a href="{{ route("articles::index") }}">一覧へ戻る</a></p>
+{% endblock %}

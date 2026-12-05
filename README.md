@@ -4,6 +4,7 @@ Laravel Rust（ベータ版）を WSL 上で動かして学ぶためのリポジ
 
 - 対象：Laravel Rust 0.1（ベータ。v1.0 までは API や設定に互換性のない変更がありうる）
 - 参考：[Laravel Rust ドキュメント](https://laravel.com/rust/docs)
+- 進捗サマリ：**4 / 14 モジュール完了**（フェーズ1 進行中）
 
 ---
 
@@ -391,6 +392,237 @@ pub async fn update() -> &'static str {
 pub async fn destroy() -> &'static str {
     "articles.destroy"
 }
+```
+
+---
+
+### 4. バリデーションとフォーム — 2026-12-06 ✅ 完了
+
+**やったこと**
+
+- **フレームワークのバリデーション機能（`Valid<T>` + `#[validate(...)]`）を使った**（自作しない）。Laravel Rust には FormRequest 相当の仕組みが組み込まれている。ドキュメントは `.agents/skills/validation-and-input` スキル経由でインストール済み crate の `docs/validation.md` を参照した
+- `articles.rs` に `StoreArticle` を定義。`title` に `required` + `max_length(100)`、`body` に `required`。エラーメッセージは `required.message("タイトルは必須です")` の形で日本語を直書きし、項目名は `label = "タイトル"` で設定
+- `store` ハンドラの引数を `Valid(form): Valid<StoreArticle>` に変更。検証NGのときはハンドラが呼ばれず、フレームワークがフォームへリダイレクトする
+- `create` ハンドラを `view("articles.create", data!())` に変更し、`resources/views/articles/create.html` に投稿フォームを作成
+- テンプレートでは `old("title", "")` で入力値を復元、`error("title")` で項目ごとのエラー、`errors` マップで全体の一覧を表示。`csrf_field()` を追加
+- 空送信・title 101文字（ASCII・日本語）・title 100文字ちょうど・正常値の4パターンを curl で確認。さらに同じ4パターンを feature test（`tests/articles.rs`）として残した
+- `cargo test`（8テスト）・`cargo clippy --all-targets`・`cargo fmt --check` が通ることを確認
+
+**Laravel PHP 版との対応**
+
+| 項目 | Laravel PHP | Laravel Rust |
+| --- | --- | --- |
+| FormRequest 相当 | `StoreArticleRequest` クラス（`rules()` / `authorize()`） | `#[laravel::input]` を付けた構造体 `StoreArticle` |
+| ルールの定義 | `rules()` の戻り値の配列 | フィールドごとの `#[validate(required, max_length(100))]` |
+| 必須 | `'required'` | `required` |
+| 最大文字数 | `'max:100'` | `max_length(100)` |
+| 認可 | `authorize()` の戻り値 | `#[validate(anyone)]` / `#[validate(authenticated)]`（無いとコンパイルエラー） |
+| 検証の受け取り | `store(StoreArticleRequest $request)` | `store(Valid(form): Valid<StoreArticle>)` |
+| 検証NG時 | 302 でフォームへリダイレクト | 同じく 302 でリダイレクト（ハンドラは呼ばれない） |
+| エラー表示（Blade/Jinja） | `@error('title')` / `$message` | `error("title")` |
+| 入力値の復元 | `old('title')` | `old("title", "")` |
+| エラー一覧 | `$errors->all()` | `errors` マップ（`{% for field, messages in errors|items %}`） |
+| メッセージの日本語化 | `lang/ja/validation.php` + `APP_LOCALE=ja` | ルールに `.message("...")` を直書き。言語ファイルの仕組みはドキュメントに見当たらない |
+| CSRF | `@csrf` | `{{ csrf_field() }}` |
+
+**つまずいた点・注意点**
+
+- `#[validate(...)]` のついた構造体には、**誰が送れるかの指定が必須**（`anyone` / `authenticated` / `authorize` 関数）。無いとコンパイルエラーになる。PHP 版の `authorize()` に相当する
+- ルール引数は `max:100` ではなく **`max_length(100)`** とカッコ書き。型ルール（`string` など）は Rust のフィールド型が担うので書かない
+- `max_length` は**文字数で数え、上限を含む**（「Lengths count characters, not bytes, and limits are inclusive」）。日本語100文字はOK、101文字はNGになることを確認した
+- 検証NGのときは**ハンドラが一切呼ばれない**。`store` の中身は「検証が通ったときだけ走る」という点が PHP 版と同じ。エラーと入力値はセッション経由でフォームページに渡る
+- テンプレートの `errors` マップは「フィールド名 → その項目のメッセージのリスト」。件数は `errors|length`（エラーのある項目数）
+- feature test では `.from("/articles/create")` で Referer を渡すと、`assert_redirect_back_with_errors(&["title"])` と `assert_session_has_input("title", ...)` で検証NGの挙動をそのまま確認できる。`.form([...])` に渡す値は `&str` と `String` が混ざると型エラーになるので統一する
+- `cargo run -- serve` はフォアグラウンドで動く。検証を挟むときはビルド済みバイナリ（`./target/debug/rust-wsl serve --port 8128`）をバックグラウンドで動かすと楽
+
+#### 手を動かす課題：投稿フォームに Valid<T> でバリデーションを入れ、エラー時に入力値を残す
+
+1. ハンドラに入力構造体を定義（`src/http/handlers/articles.rs`）
+
+```rust
+#[laravel::input]
+#[validate(anyone)]
+pub struct StoreArticle {
+    #[validate(
+        required.message("タイトルは必須です"),
+        max_length(100).message("タイトルは100文字以内で入力してください"),
+        label = "タイトル",
+    )]
+    pub title: String,
+    #[validate(
+        required.message("本文は必須です"),
+        label = "本文",
+    )]
+    pub body: String,
+}
+```
+
+2. ハンドラを変更（同じファイル）
+
+```rust
+pub async fn create() -> View {
+    view("articles.create", data!())
+}
+
+pub async fn store(Valid(_form): Valid<StoreArticle>) -> &'static str {
+    "記事を保存しました"
+}
+```
+
+3. 投稿フォーム（`resources/views/articles/create.html`）
+
+```html
+{% extends "layouts.app" %}
+
+{% block title %}記事作成{% endblock %}
+
+{% block content %}
+    <h1>記事作成</h1>
+
+    {% if errors %}
+        <div class="alert-error">
+            <p>入力内容に {{ errors|length }} 件のエラーがあります。</p>
+            <ul>
+                {% for field, messages in errors|items %}
+                    {% for message in messages %}
+                        <li>{{ message }}</li>
+                    {% endfor %}
+                {% endfor %}
+            </ul>
+        </div>
+    {% endif %}
+
+    <form method="POST" action="{{ route("articles::store") }}">
+        {{ csrf_field() }}
+
+        <div class="field">
+            <label for="title">タイトル</label>
+            <input
+                type="text"
+                id="title"
+                name="title"
+                value="{{ old("title", "") }}"
+                class="{{ "is-invalid" if error("title") }}"
+            >
+            {% if error("title") %}
+                <p class="error-message">{{ error("title") }}</p>
+            {% endif %}
+        </div>
+
+        <div class="field">
+            <label for="body">本文</label>
+            <textarea
+                id="body"
+                name="body"
+                rows="6"
+                class="{{ "is-invalid" if error("body") }}"
+            >{{ old("body", "") }}</textarea>
+            {% if error("body") %}
+                <p class="error-message">{{ error("body") }}</p>
+            {% endif %}
+        </div>
+
+        <button type="submit">保存する</button>
+    </form>
+
+    <p><a href="{{ route("articles::index") }}">一覧へ戻る</a></p>
+{% endblock %}
+```
+
+4. レイアウトにエラー表示用のスタイルを追記（`resources/views/layouts/app.html` の `<style>` 内）
+
+```css
+.field { margin-bottom: 16px; }
+.field label { display: block; font-weight: bold; margin-bottom: 4px; }
+.field input[type="text"], .field textarea { width: 100%; box-sizing: border-box; padding: 8px; border: 1px solid #ccc; border-radius: 4px; font: inherit; }
+.is-invalid { border-color: #d32f2f; }
+.error-message { color: #d32f2f; font-size: 0.9rem; margin: 4px 0 0; }
+.alert-error { border: 1px solid #d32f2f; background: #fdecea; color: #d32f2f; border-radius: 8px; padding: 12px 16px; margin-bottom: 16px; }
+.alert-error ul { margin: 8px 0 0; padding-left: 20px; }
+```
+
+5. 動作確認
+
+```bash
+cargo run -- serve --port 8128
+```
+
+- `http://127.0.0.1:8128/articles/create` → フォームが表示される
+- 空のまま送信 → 「タイトルは必須です」「本文は必須です」（2件）
+- タイトルに101文字（日本語）を入れて送信 → 「タイトルは100文字以内で入力してください」。入力した101文字と本文がフォームに残る
+- タイトル100文字ちょうど（日本語）→ 「記事を保存しました」
+- 正常な値 → 「記事を保存しました」
+
+6. feature test（`tests/articles.rs`）
+
+```rust
+use laravel::testing::prelude::*;
+
+#[laravel::test]
+async fn the_create_page_renders_a_form(app: Application) {
+    app.get("/articles/create")
+        .await
+        .assert_ok()
+        .assert_see("記事作成")
+        .assert_see(r#"name="title""#);
+}
+
+#[laravel::test]
+async fn the_title_and_body_are_required(app: Application) {
+    app.post("/articles")
+        .from("/articles/create")
+        .form([("title", ""), ("body", "")])
+        .await
+        .assert_redirect_back_with_errors(&["title", "body"])
+        .assert_invalid_messages(&[("title", "タイトルは必須です"), ("body", "本文は必須です")]);
+}
+
+#[laravel::test]
+async fn the_title_may_not_exceed_100_characters(app: Application) {
+    let title = "a".repeat(101);
+
+    app.post("/articles")
+        .from("/articles/create")
+        .form([("title", title.as_str()), ("body", "本文です")])
+        .await
+        .assert_redirect_back_with_errors(&["title"])
+        .assert_invalid_messages(&[("title", "タイトルは100文字以内で入力してください")])
+        .assert_session_has_input("title", title.as_str());
+}
+
+#[laravel::test]
+async fn the_title_counts_multibyte_characters_one_by_one(app: Application) {
+    let hundred = "あ".repeat(100);
+    let hundred_and_one = "あ".repeat(101);
+
+    app.post("/articles")
+        .from("/articles/create")
+        .form([("title", hundred.as_str()), ("body", "本文です")])
+        .await
+        .assert_ok()
+        .assert_see("記事を保存しました");
+
+    app.post("/articles")
+        .from("/articles/create")
+        .form([("title", hundred_and_one.as_str()), ("body", "本文です")])
+        .await
+        .assert_redirect_back_with_errors(&["title"])
+        .assert_session_has_input("title", hundred_and_one.as_str());
+}
+
+#[laravel::test]
+async fn a_valid_article_is_saved(app: Application) {
+    app.post("/articles")
+        .from("/articles/create")
+        .form([("title", "Rustのバリデーション"), ("body", "Valid<T> で検証する")])
+        .await
+        .assert_ok()
+        .assert_see("記事を保存しました");
+}
+```
+
+```bash
+cargo test --test articles
 ```
 
 ---

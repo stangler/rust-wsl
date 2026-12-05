@@ -11,6 +11,13 @@
         main { max-width: 720px; margin: 24px auto; padding: 0 16px; }
         footer { text-align: center; color: #888; padding: 24px; }
         .card { border: 1px solid #ddd; border-radius: 8px; padding: 16px; }
+        .field { margin-bottom: 16px; }
+        .field label { display: block; font-weight: bold; margin-bottom: 4px; }
+        .field input[type="text"], .field textarea { width: 100%; box-sizing: border-box; padding: 8px; border: 1px solid #ccc; border-radius: 4px; font: inherit; }
+        .is-invalid { border-color: #d32f2f; }
+        .error-message { color: #d32f2f; font-size: 0.9rem; margin: 4px 0 0; }
+        .alert-error { border: 1px solid #d32f2f; background: #fdecea; color: #d32f2f; border-radius: 8px; padding: 12px 16px; margin-bottom: 16px; }
+        .alert-error ul { margin: 8px 0 0; padding-left: 20px; }
     </style>
 </head>
 <body>
