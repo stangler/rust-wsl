@@ -15,3 +15,6 @@
 # Local environment
 .env
 /.cargo/config.local.toml
+
+# Databases created by the test runner (database/database.sqlite itself is committed)
+/database/database_*.sqlite
