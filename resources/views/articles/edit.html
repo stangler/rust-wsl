@@ -1,0 +1,77 @@
+{% extends "layouts.app" %}
+
+{% block title %}記事編集{% endblock %}
+
+{% block content %}
+    <h1>記事編集</h1>
+
+    {% if errors %}
+        <div class="alert-error">
+            <p>入力内容に {{ errors|length }} 件のエラーがあります。</p>
+            <ul>
+                {% for field, messages in errors|items %}
+                    {% for message in messages %}
+                        <li>{{ message }}</li>
+                    {% endfor %}
+                {% endfor %}
+            </ul>
+        </div>
+    {% endif %}
+
+    <form method="POST" action="{{ route("articles::update", article) }}">
+        {{ csrf_field() }}
+        <input type="hidden" name="_method" value="PUT">
+
+        <div class="field">
+            <label for="title">タイトル</label>
+            <input
+                type="text"
+                id="title"
+                name="title"
+                value="{{ old("title", article.title) }}"
+                class="{{ "is-invalid" if error("title") }}"
+            >
+            {% if error("title") %}
+                <p class="error-message">{{ error("title") }}</p>
+            {% endif %}
+        </div>
+
+        <div class="field">
+            <label for="body">本文</label>
+            <textarea
+                id="body"
+                name="body"
+                rows="6"
+                class="{{ "is-invalid" if error("body") }}"
+            >{{ old("body", article.body) }}</textarea>
+            {% if error("body") %}
+                <p class="error-message">{{ error("body") }}</p>
+            {% endif %}
+        </div>
+
+        <div class="field">
+            <label for="published_at">公開日時 (RFC 3339形式, 空白で未公開)</label>
+            <input
+                type="text"
+                id="published_at"
+                name="published_at"
+                value="{{ old("published_at", article.published_at|default("")) }}"
+                class="{{ "is-invalid" if error("published_at") }}"
+            >
+            {% if error("published_at") %}
+                <p class="error-message">{{ error("published_at") }}</p>
+            {% endif %}
+        </div>
+
+        <button type="submit">更新する</button>
+    </form>
+
+    <form method="POST" action="{{ route("articles::destroy", article) }}" onsubmit="return confirm('本当に削除しますか？');">
+        {{ csrf_field() }}
+        <input type="hidden" name="_method" value="DELETE">
+        <button type="submit" style="background: #d32f2f; color: white; margin-top: 16px;">削除する</button>
+    </form>
+
+    <p><a href="{{ route("articles::show", article) }}">記事へ戻る</a></p>
+    <p><a href="{{ route("articles::index") }}">一覧へ戻る</a></p>
+{% endblock %}

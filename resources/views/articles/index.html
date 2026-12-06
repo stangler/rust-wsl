@@ -5,13 +5,24 @@
 {% block content %}
     <h1>記事一覧</h1>
 
-    <ul>
-        {% for article in articles %}
-            <li>
-                <a href="{{ route("articles::show", article) }}">{{ article.title }}</a>
-            </li>
-        {% else %}
-            <li>記事なし</li>
-        {% endfor %}
-    </ul>
+    <p><a href="{{ route("articles::create") }}">新規作成</a></p>
+
+    {% if articles %}
+        <ul>
+            {% for article in articles %}
+                <li>
+                    <a href="{{ route("articles::show", article) }}">{{ article.title }}</a>
+                    {% if article.published_at %}
+                        <small>(公開: {{ article.published_at|date("%Y-%m-%d %H:%M") }})</small>
+                    {% else %}
+                        <small>(未公開)</small>
+                    {% endif %}
+                </li>
+            {% endfor %}
+        </ul>
+    {% else %}
+        <p>記事がありません。</p>
+    {% endif %}
+
+    <p><a href="{{ route("articles::index") }}">公開済みのみ</a> | <a href="{{ route("articles::all") }}">すべて</a></p>
 {% endblock %}

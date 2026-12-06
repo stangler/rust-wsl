@@ -7,6 +7,8 @@ use crate::http::handlers::{articles, welcome};
 pub fn routes(route: &mut Router) {
     route.get("/", welcome::show);
 
+    route.get("/articles/all", articles::all);
+
     resource!(articles);
 
     route

@@ -48,6 +48,20 @@
             {% endif %}
         </div>
 
+        <div class="field">
+            <label for="published_at">公開日時 (RFC 3339形式, 例: 2026-12-06T12:00:00Z, 空白で未公開)</label>
+            <input
+                type="text"
+                id="published_at"
+                name="published_at"
+                value="{{ old("published_at", "") }}"
+                class="{{ "is-invalid" if error("published_at") }}"
+            >
+            {% if error("published_at") %}
+                <p class="error-message">{{ error("published_at") }}</p>
+            {% endif %}
+        </div>
+
         <button type="submit">保存する</button>
     </form>
 

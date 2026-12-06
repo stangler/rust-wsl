@@ -6,8 +6,15 @@
 {% block content %}
     {% call ui.card(article.title) %}
         <p>{{ article.body|safe }}</p>
-        <p>エスケープ表示: {{ article.body }}</p>
+        {% if article.published_at %}
+            <p><small>公開日時: {{ article.published_at|date("%Y-%m-%d %H:%M") }}</small></p>
+        {% else %}
+            <p><small>未公開</small></p>
+        {% endif %}
     {% endcall %}
 
-    <p><a href="{{ route("articles::index") }}">一覧へ戻る</a></p>
+    <p>
+        <a href="{{ route("articles::edit", article) }}">編集</a> |
+        <a href="{{ route("articles::index") }}">一覧へ戻る</a>
+    </p>
 {% endblock %}

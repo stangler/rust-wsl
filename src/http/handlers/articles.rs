@@ -1,8 +1,18 @@
+use laravel::model::{create, update};
 use laravel::prelude::*;
+use laravel::time::Timestamp;
 use laravel::view::View;
-use serde::Serialize;
 
-#[laravel::input]
+use crate::models::Article;
+
+// fills = Article は以下と対応するマスアサインメント保護です:
+// - Laravel PHP の $fillable
+// - Rails のストロングパラメータ (permit)
+// - Django の Meta.fields
+// - Next.js/Zod の schema.pick / strict
+// 入力構造体に宣言した title / body / published_at 以外は
+// DB 用の構造体へ渡されず、無視されます。
+#[laravel::input(fills = Article)]
 #[validate(anyone)]
 pub struct StoreArticle {
     #[validate(
@@ -16,63 +26,74 @@ pub struct StoreArticle {
         label = "本文",
     )]
     pub body: String,
+    pub published_at: Option<Timestamp>,
 }
 
-#[derive(Clone, Serialize)]
-struct Article {
-    id: i64,
-    title: &'static str,
-    body: &'static str,
+#[laravel::input(fills = Article)]
+#[validate(anyone)]
+pub struct UpdateArticle {
+    #[validate(
+        required.message("タイトルは必須です"),
+        max_length(100).message("タイトルは100文字以内で入力してください"),
+        label = "タイトル",
+    )]
+    pub title: laravel::validation::Sometimes<String>,
+    #[validate(
+        required.message("本文は必須です"),
+        label = "本文",
+    )]
+    pub body: laravel::validation::Sometimes<String>,
+    pub published_at: laravel::validation::Sometimes<Option<Timestamp>>,
 }
 
-fn articles() -> Vec<Article> {
-    vec![
-        Article {
-            id: 1,
-            title: "テンプレートの基本",
-            body: "レイアウトは <strong>extends</strong> と block を使う",
-        },
-        Article {
-            id: 2,
-            title: "マクロ",
-            body: "<em>macro</em> と call で部品化",
-        },
-        Article {
-            id: 3,
-            title: "制御構文",
-            body: "for と if で繰り返しと分岐",
-        },
-    ]
+pub async fn index() -> laravel::Result<View> {
+    let articles = Article::published(laravel::now().timestamp())
+        .order_by(Article::created_at.desc())
+        .get()
+        .await?;
+
+    Ok(view("articles.index", data! { articles }))
 }
 
-pub async fn index() -> View {
-    view("articles.index", data! { articles => articles() })
+pub async fn all() -> laravel::Result<View> {
+    let articles = Article::query().order_by(Article::created_at.desc()).get().await?;
+
+    Ok(view("articles.index", data! { articles }))
 }
 
 pub async fn create() -> View {
     view("articles.create", data!())
 }
 
-pub async fn store(Valid(_form): Valid<StoreArticle>) -> &'static str {
-    "記事を保存しました"
+pub async fn store(Valid(form): Valid<StoreArticle>) -> laravel::Result<Redirect> {
+    let article = create!(Article { ..form }).await?;
+    Ok(redirect!(show, article.id))
 }
 
 pub async fn show(Params(id): Params<i64>) -> laravel::Result<View> {
-    let found = articles().into_iter().find(|article| article.id == id);
+    let article = Article::find(id).await?.ok_or_else(|| laravel::abort(404))?;
 
-    laravel::abort_if(found.is_none(), 404)?;
-
-    Ok(view("articles.show", data! { article => found }))
+    Ok(view("articles.show", data! { article }))
 }
 
-pub async fn edit() -> &'static str {
-    "articles.edit"
+pub async fn edit(Params(id): Params<i64>) -> laravel::Result<View> {
+    let article = Article::find(id).await?.ok_or_else(|| laravel::abort(404))?;
+
+    Ok(view("articles.edit", data! { article }))
 }
 
-pub async fn update() -> &'static str {
-    "articles.update"
+pub async fn update(Params(id): Params<i64>, Valid(form): Valid<UpdateArticle>) -> laravel::Result<Redirect> {
+    let mut article = Article::find(id).await?.ok_or_else(|| laravel::abort(404))?;
+
+    update!(article { ..form }).await?;
+
+    Ok(redirect!(show, article.id))
 }
 
-pub async fn destroy() -> &'static str {
-    "articles.destroy"
+pub async fn destroy(Params(id): Params<i64>) -> laravel::Result<Redirect> {
+    let article = Article::find(id).await?.ok_or_else(|| laravel::abort(404))?;
+
+    article.delete().await?;
+
+    Ok(redirect!(index))
 }
