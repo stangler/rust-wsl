@@ -4,13 +4,13 @@ Laravel Rust（ベータ版）を WSL 上で動かして学ぶためのリポジ
 
 - 対象：Laravel Rust 0.1（ベータ。v1.0 までは API や設定に互換性のない変更がありうる）
 - 参考：[Laravel Rust ドキュメント](https://laravel.com/rust/docs)
-- 進捗サマリ：**4 / 14 モジュール完了**（フェーズ1 進行中）
+- 進捗サマリ：**5 / 14 モジュール完了**（フェーズ1 進行中）
 
 ---
 
 ## 学習メモ
 
-セクションごとに「やったこと」「Laravel PHP 版との違い」「つまずいた点」を残します。新しいセクションが終わるたびに、下に追記していきます。
+セクションごとに「ったこと」「Laravel PHP 版との違い」「つまずいた点」を残します。新しいセクションが終わるたびに、下に追記していきます。
 
 ### 1. 環境構築と全体像 — 2026-12-03 ✅ 完了
 
@@ -27,7 +27,7 @@ Laravel Rust（ベータ版）を WSL 上で動かして学ぶためのリポジ
 
 **Laravel PHP 版との違いメモ**
 
-- `php artisan` に相当する操作は `laravel` コマンド（`laravel migrate` / `laravel dev`）
+- `php artisan` に相当する作は `laravel` コマンド（`laravel migrate` / `laravel dev`）
 - `laravel dev` でアプリ・キューワーカー・フロントエンドの開発サーバーがまとめて起動する
 - Rust なのでコンパイルが必要（初回は `laravel new` 中に約70秒、DB feature 追加後は再コンパイルが走る）
 - 使用する DB の種類は `Cargo.toml` の features で決まる
@@ -133,7 +133,7 @@ pub async fn user_tinker(console: &mut Console) -> laravel::Result<()> {
 - コントローラというクラスはなく、アクション名の関数を置いたモジュールを `resource!` に渡す
 - 関数を書いたアクションだけルートが作られる（`create` や `edit` を省略した API 向けの構成も可能）
 - URI のパラメータ名は、モジュール名から自動で単数形になる（`articles` → `{article}`）
-- `route:list` にルート名の列は表示されない
+- `route:list` にルト名の列は表示されない
 
 **route:list の結果**
 
@@ -144,12 +144,12 @@ GET|HEAD       /articles                 articles::index
 GET|HEAD       /articles/create          articles::create
 POST           /articles                 articles::store
 GET|HEAD       /articles/{article}       articles::show
-GET|HEAD       /articles/{article}/edit  articles::edit
+GET|HEAD       /articles/{article}/edit    articles::edit
 PUT|PATCH      /articles/{article}       articles::update
 DELETE         /articles/{article}       articles::destroy
 ```
 
-（フレームワークが持つ `/api/version` などのルートは省略）
+（フームワークが持つ `/api/version` などのルートは省略）
 
 **実行したコード**
 
@@ -230,7 +230,7 @@ pub fn routes(route: &mut Router) {
 | --- | --- | --- |
 | レイアウト継承 | `@extends('layouts.app')` | `{% extends "layouts.app" %}` |
 | 差し込み位置 | `@yield('content')` / `@section` | `{% block content %}{% endblock %}` |
-| 部分テンプレート | `@include` | `{% include "partials.nav" %}` |
+| 部分テプレート | `@include` | `{% include "partials.nav" %}` |
 | 出力（エスケープあり） | `{{ $x }}` | `{{ x }}` |
 | 出力（エスケープなし） | `{!! $x !!}` | `{{ x\|safe }}` |
 | 繰り返し | `@foreach` / `@forelse` | `{% for %}` ... `{% else %}` ... `{% endfor %}` |
@@ -428,12 +428,12 @@ pub async fn destroy() -> &'static str {
 **つまずいた点・注意点**
 
 - `#[validate(...)]` のついた構造体には、**誰が送れるかの指定が必須**（`anyone` / `authenticated` / `authorize` 関数）。無いとコンパイルエラーになる。PHP 版の `authorize()` に相当する
-- ルール引数は `max:100` ではなく **`max_length(100)`** とカッコ書き。型ルール（`string` など）は Rust のフィールド型が担うので書かない
+- ルール引数は `max:100` ではなく **`max_length(100)`** とカッコ書き。型ルル（`string` など）は Rust のフィールド型が担うので書かない
 - `max_length` は**文字数で数え、上限を含む**（「Lengths count characters, not bytes, and limits are inclusive」）。日本語100文字はOK、101文字はNGになることを確認した
 - 検証NGのときは**ハンドラが一切呼ばれない**。`store` の中身は「検証が通ったときだけ走る」という点が PHP 版と同じ。エラーと入力値はセッション経由でフォームページに渡る
 - テンプレートの `errors` マップは「フィールド名 → その項目のメッセージのリスト」。件数は `errors|length`（エラーのある項目数）
 - feature test では `.from("/articles/create")` で Referer を渡すと、`assert_redirect_back_with_errors(&["title"])` と `assert_session_has_input("title", ...)` で検証NGの挙動をそのまま確認できる。`.form([...])` に渡す値は `&str` と `String` が混ざると型エラーになるので統一する
-- `cargo run -- serve` はフォアグラウンドで動く。検証を挟むときはビルド済みバイナリ（`./target/debug/rust-wsl serve --port 8128`）をバックグラウンドで動かすと楽
+- `cargo run -- serve` はフォアグラウンドで動く。検証を挟むときはビルド済みバナリ（`./target/debug/rust-wsl serve --port 8128`）をバックグラウンドで動かすと楽
 
 #### 手を動かす課題：投稿フォームに Valid<T> でバリデーションを入れ、エラー時に入力値を残す
 
@@ -627,6 +627,255 @@ cargo test --test articles
 
 ---
 
+### 5. Eloquent 基礎 — 2026-12-07 ✅ 完了
+
+**やったこと**
+
+- `articles` テーブルのマイグレーションを作成（`title`, `body`, `published_at` を nullable、`published_at` に index）
+- `#[model]` マクロで `Article` モデルを定義。`Article::query()` でクエリビルダ、`Article::find()` で1件取得、`create!` / `update!` で作成・更新
+- マスアサインメント保護は `#[laravel::input(fills = Article)]` で実現。入力構造体に宣言した `title` / `body` / `published_at` のみがモデルに渡され、`id` や `is_admin` などの余分なフィールドはフレームワークが無視する
+- 公開スコープ `published(now: Timestamp)` をモデルの inherent メソッドとして定義。`published_at` が存在し、かつ `published_at <= now` の記事だけを `laravel::db::Builder<Article>` で絞り込む
+- `/articles`（公開済みのみ）、`/articles/all`（すべて）、`/articles/create`, `/articles/{id}`, `/articles/{id}/edit` のルートを実装
+- `tests/articles.rs` は12テスト（モジュール4の5テスト + モジュール5の7テスト）。`cargo test` 全体では14テスト。`refresh_database()` により各テストは独立したDBで実行
+- `cargo fmt --check`, `cargo clippy`, `cargo build`, `npm run build`, `npm run check` が通ることを確認
+
+**他フレームワークとの違いメモ**
+
+| 項目 | Laravel PHP | Laravel Rust |
+| --- | --- | --- |
+| モデル定義 | `class Article extends Model` | `#[model] struct Article { ... }` |
+| マスアサインメント保護 | `$fillable` | `#[laravel::input(fills = Article)]` |
+| クエリスコープ | `scopePublished($query)` | `pub fn published(now) -> Builder<Article>` |
+| 作成 | `Article::create([...])` | `create!(Article { ..form }).await?` |
+| 更新 | `$article->update([...])` | `update!(article { ..form }).await?` |
+| 削除 | `$article->delete()` | `article.delete().await?` |
+| 1件取得 | `Article::find($id)` | `Article::find(id).await?` |
+| マイグレーション | `Schema::create(...)` | `tx.schema().create(...)` |
+
+| 項目 | Rails | Django | Next.js (Prisma + Zod) |
+| --- | --- | --- | --- |
+| マスアサインメント保護 | ストロングパラメータ `permit` | `Meta.fields` | Zod スキーマで項目を取り出す（スキーマに無いキーは捨てられる） |
+| スコープ | `scope :published, ->(now) { ... }` | カスタム `QuerySet` メソッド | Prisma の `where` + Zod 検証 |
+
+リクエスト全体をそのまま DB 用の構造体へ渡す書き方（例: `create!(Article { ..request })`）には保護がない。必ず `#[laravel::input]` で型付けした入力構造体を介し、`fills = Model` を指定して、宣言したフィールド以外を無視させること。
+
+**つまずいた点・注意点**
+
+- `Article::query()` は `laravel::db::Builder<Article>` を返す。戻り値の型を `Query` と書くとコンパイルエラーになる
+- `published_at` の比較演算子は `le`（`<=`）が正しい。`le` は上限を含む比較なので、ちょうど現在時刻の記事は公開スコープに含まれる
+- `Timestamp` 型に `.timestamp()` メソッドはない。`laravel::now().timestamp()` で現在時刻の `Timestamp` を取得する
+- DB に保存された `published_at` の文字列表現は RFC 3339 形式（`2026-12-06T12:00:00+00:00`）。テストの `assert_database_has` ではこの形式で比較する必要がある
+- `cargo fmt` は `Builder` のメソッドチェーンを1行にまとめることがある。手動で改行してもフォーマット時に元に戻る
+- `Sometimes<T>` は更新時に「送信されたフィールドのみ更新」「送信されなかったフィールドはそのまま保持」という動作を実現する。`Option<T>` とは役割が異なる
+
+#### 手を動かす課題：Article モデルとマイグレーション、CRUD、公開スコープ、マスアサインメントを実装する
+
+1. マイグレーション（`database/migrations/2026_12_06_000000_create_articles_table.rs`）
+
+```rust
+use laravel::db::AnyTransaction;
+
+pub async fn migrate(tx: &mut AnyTransaction<'_>) -> laravel::Result<()> {
+    tx.schema()
+        .create("articles", |table| {
+            table.id();
+            table.string("title");
+            table.text("body");
+            table.timestamp("published_at").nullable().index();
+            table.timestamps();
+        })
+        .await
+}
+```
+
+2. モデル（`src/models/article.rs`）
+
+```rust
+use laravel::model::{create, factory, Faker, IntoCreate, model};
+use laravel::time::Timestamp;
+
+#[model]
+pub struct Article {
+    pub id: i64,
+    pub title: String,
+    pub body: String,
+    pub published_at: Option<Timestamp>,
+    pub created_at: Timestamp,
+    pub updated_at: Timestamp,
+}
+
+impl Article {
+    /// 公開済みスコープ。現在時刻を引数で受け取る。
+    pub fn published(now: Timestamp) -> laravel::db::Builder<Article> {
+        Article::query()
+            .filter(Article::published_at.is_not_null() & Article::published_at.le(now))
+    }
+}
+
+#[factory(Article)]
+pub struct ArticleFactory;
+
+impl ArticleFactory {
+    fn definition(fake: &mut Faker) -> impl IntoCreate<Article> {
+        create!(Article {
+            title: fake.words(3),
+            body: fake.paragraph(),
+            published_at: None::<Timestamp>,
+        })
+    }
+
+    pub fn published(self) -> Self {
+        self.state(|article, _| article.published_at(Some(laravel::now().timestamp())))
+    }
+}
+```
+
+3. `src/models/mod.rs` に `article` モジュールを追加
+
+```rust
+mod article;
+mod user;
+
+pub use article::{Article, ArticleFactory};
+pub use user::{User, UserFactory};
+```
+
+4. ハンドラ（`src/http/handlers/articles.rs`）— 主要部分のみ
+
+```rust
+use laravel::model::{create, update};
+use laravel::prelude::*;
+use laravel::time::Timestamp;
+use laravel::view::View;
+
+use crate::models::Article;
+
+#[laravel::input(fills = Article)]
+#[validate(anyone)]
+pub struct StoreArticle {
+    #[validate(
+        required.message("タイトルは必須です"),
+        max_length(100).message("タイトルは100文字以内で入力してください"),
+        label = "タイトル",
+    )]
+    pub title: String,
+    #[validate(required.message("本文は必須です"), label = "本文")]
+    pub body: String,
+    pub published_at: Option<Timestamp>,
+}
+
+#[laravel::input(fills = Article)]
+#[validate(anyone)]
+pub struct UpdateArticle {
+    #[validate(
+        required.message("タイトルは必須です"),
+        max_length(100).message("タイトルは100文字以内で入力してください"),
+        label = "タイトル",
+    )]
+    pub title: laravel::validation::Sometimes<String>,
+    #[validate(required.message("本文は必須です"), label = "本文")]
+    pub body: laravel::validation::Sometimes<String>,
+    pub published_at: laravel::validation::Sometimes<Option<Timestamp>>,
+}
+
+pub async fn index() -> laravel::Result<View> {
+    let articles = Article::published(laravel::now().timestamp())
+        .order_by(Article::created_at.desc())
+        .get()
+        .await?;
+    Ok(view("articles.index", data! { articles }))
+}
+
+pub async fn all() -> laravel::Result<View> {
+    let articles = Article::query()
+        .order_by(Article::created_at.desc())
+        .get()
+        .await?;
+    Ok(view("articles.index", data! { articles }))
+}
+
+pub async fn store(Valid(form): Valid<StoreArticle>) -> laravel::Result<Redirect> {
+    let article = create!(Article { ..form }).await?;
+    Ok(redirect!(show, article.id))
+}
+
+pub async fn update(
+    Params(id): Params<i64>,
+    Valid(form): Valid<UpdateArticle>,
+) -> laravel::Result<Redirect> {
+    let mut article = Article::find(id).await?.ok_or_else(|| laravel::abort(404))?;
+    update!(article { ..form }).await?;
+    Ok(redirect!(show, article.id))
+}
+```
+
+5. ルート（`src/routes/web.rs`）に `/articles/all` を追加
+
+```rust
+route.get("/articles/all", articles::all);
+resource!(articles);
+```
+
+6. テンプレート（`resources/views/articles/index.html`, `show.html`, `create.html`, `edit.html`）— `published_at` の表示とフォームを追加
+
+7. テスト（`tests/articles.rs`）— 主要な3グループ
+
+```rust
+// 作成・更新・削除
+#[laravel::test]
+async fn an_article_can_be_created(app: Application) -> laravel::Result<()> {
+    app.post("/articles")
+        .from("/articles/create")
+        .form([("title", "Test"), ("body", "Body")])
+        .await
+        .assert_redirect();
+
+    app.assert_database_has("articles", json!({
+        "title": "Test", "body": "Body", "published_at": null,
+    })).await;
+    Ok(())
+}
+
+// 公開スコープ — ちょうど現在時刻は含み、1秒後は含まない
+#[laravel::test]
+async fn published_scope_includes_now_and_excludes_future(
+    _app: Application,
+) -> laravel::Result<()> {
+    let now = laravel::now();
+    let now_ts = now.timestamp();
+
+    create!(Article {
+        title: "Now", body: "B", published_at: Some(now_ts),
+    }).await?;
+
+    create!(Article {
+        title: "Later", body: "B", published_at: Some(now.plus(1.second()).timestamp()),
+    }).await?;
+
+    let articles = Article::published(now_ts).get().await?;
+    assert_eq!(articles.len(), 1);
+    assert_eq!(articles[0].title, "Now");
+    Ok(())
+}
+
+// マスアサインメント — extra_field は無視される
+#[laravel::test]
+async fn mass_assignment_ignores_extra_fields(app: Application) -> laravel::Result<()> {
+    app.post("/articles")
+        .from("/articles/create")
+        .form([("title", "T"), ("body", "B"), ("extra_field", "ignored"), ("id", "999")])
+        .await
+        .assert_redirect();
+
+    let articles = Article::all().await?;
+    assert_eq!(articles.len(), 1);
+    assert_eq!(articles[0].id, 1); // auto-increment, not 999
+    Ok(())
+}
+```
+
+---
+
 ## セットアップ手順
 
 ### 1. 前提
@@ -704,4 +953,4 @@ laravel migrate
 laravel dev
 ```
 
-ブラウザで http://localhost:8000 を開き、ウェルカムページが表示されれば完了。
+ブラウザで http://localhost:8000 を開き、ウルカムページが表示されれば完了。
