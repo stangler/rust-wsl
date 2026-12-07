@@ -637,7 +637,7 @@ cargo test --test articles
 - 公開スコープ `published(now: Timestamp)` をモデルの inherent メソッドとして定義。`published_at` が存在し、かつ `published_at <= now` の記事だけを `laravel::db::Builder<Article>` で絞り込む
 - `/articles`（公開済みのみ）、`/articles/all`（すべて）、`/articles/create`, `/articles/{id}`, `/articles/{id}/edit` のルートを実装
 - `tests/articles.rs` は12テスト（モジュール4の5テスト + モジュール5の7テスト）。`cargo test` 全体では14テスト。`refresh_database()` により各テストは独立したDBで実行
-- `cargo fmt --check`, `cargo clippy`, `cargo build`, `npm run build`, `npm run check` が通ることを確認
+- `cargo fmt --check`, `cargo clippy`, `cargo build`, `pnpm run build`, `pnpm run check` が通ることを確認
 
 **他フレームワークとの違いメモ**
 
