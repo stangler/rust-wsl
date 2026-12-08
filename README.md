@@ -8,6 +8,87 @@ Laravel Rust（ベータ版）を WSL 上で動かして学ぶためのリポジ
 
 ---
 
+## セットアップ手順（モジュール1の詳細記録）
+
+### 1. 前提
+
+- WSL2 と Ubuntu がセットアップ済みであること
+- mise がインストール済みであること
+- 必要なバージョン：Rust 1.99 以上、Node.js、Git
+
+### 2. ビルド用パッケージ
+
+```bash
+sudo apt update && sudo apt install -y build-essential pkg-config libssl-dev curl git
+```
+
+### 3. Rust（mise 経由）
+
+```bash
+mise use -g rust@latest && mise exec -- rustc --version
+which -a rustc && rustc --version
+```
+
+動作確認時のバージョン：rustc 1.100.1
+
+### 4. Node.js（mise 経由）
+
+```bash
+mise use -g node@lts && node --version && npm --version
+```
+
+動作確認時のバージョン：Node.js v26.14.0 / npm 11.21.3
+
+### 5. Laravel CLI
+
+```bash
+curl -fsSL https://laravel.com/install.sh | sh
+source $HOME/.config/laravel-cli/env.sh && which -a laravel && laravel --version
+```
+
+動作確認時のバージョン：Laravel CLI 0.4.0
+
+### 6. プロジェクト作成
+
+```bash
+laravel new rust-wsl --rust
+cd rust-wsl
+```
+
+### 7. DB を SQLite に切り替える
+
+既定は PostgreSQL。ローカルに DB サーバーを立てない場合は SQLite に切り替える。
+
+`Cargo.toml` の `laravel-rust` の features に `database-sqlite` を追加する。
+
+```toml
+laravel-rust = { version = "0.1", features = ["database-postgres", "database-sqlite", "redis", "sqs"] }
+```
+
+`.env` の接続設定を変更する。
+
+```
+DB_CONNECTION=sqlite
+DATABASE_URL=sqlite://database/database.sqlite?mode=rwc
+```
+
+`database` ディレクトリを用意しておく（`mode=rwc` によりファイルは自動作成される）。
+
+```bash
+mkdir -p database
+```
+
+### 8. マイグレーションと起動
+
+```bash
+laravel migrate
+laravel dev
+```
+
+ブラウザで http://localhost:8000 を開き、ウルカムページが表示されれば完了。
+
+---
+
 ## 学習メモ
 
 セクションごとに「ったこと」「Laravel PHP 版との違い」「つまずいた点」を残します。新しいセクションが終わるたびに、下に追記していきます。
@@ -873,84 +954,3 @@ async fn mass_assignment_ignores_extra_fields(app: Application) -> laravel::Resu
     Ok(())
 }
 ```
-
----
-
-## セットアップ手順
-
-### 1. 前提
-
-- WSL2 と Ubuntu がセットアップ済みであること
-- mise がインストール済みであること
-- 必要なバージョン：Rust 1.99 以上、Node.js、Git
-
-### 2. ビルド用パッケージ
-
-```bash
-sudo apt update && sudo apt install -y build-essential pkg-config libssl-dev curl git
-```
-
-### 3. Rust（mise 経由）
-
-```bash
-mise use -g rust@latest && mise exec -- rustc --version
-which -a rustc && rustc --version
-```
-
-動作確認時のバージョン：rustc 1.100.1
-
-### 4. Node.js（mise 経由）
-
-```bash
-mise use -g node@lts && node --version && npm --version
-```
-
-動作確認時のバージョン：Node.js v26.14.0 / npm 11.21.3
-
-### 5. Laravel CLI
-
-```bash
-curl -fsSL https://laravel.com/install.sh | sh
-source $HOME/.config/laravel-cli/env.sh && which -a laravel && laravel --version
-```
-
-動作確認時のバージョン：Laravel CLI 0.4.0
-
-### 6. プロジェクト作成
-
-```bash
-laravel new rust-wsl --rust
-cd rust-wsl
-```
-
-### 7. DB を SQLite に切り替える
-
-既定は PostgreSQL。ローカルに DB サーバーを立てない場合は SQLite に切り替える。
-
-`Cargo.toml` の `laravel-rust` の features に `database-sqlite` を追加する。
-
-```toml
-laravel-rust = { version = "0.1", features = ["database-postgres", "database-sqlite", "redis", "sqs"] }
-```
-
-`.env` の接続設定を変更する。
-
-```
-DB_CONNECTION=sqlite
-DATABASE_URL=sqlite://database/database.sqlite?mode=rwc
-```
-
-`database` ディレクトリを用意しておく（`mode=rwc` によりファイルは自動作成される）。
-
-```bash
-mkdir -p database
-```
-
-### 8. マイグレーションと起動
-
-```bash
-laravel migrate
-laravel dev
-```
-
-ブラウザで http://localhost:8000 を開き、ウルカムページが表示されれば完了。
